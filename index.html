@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POMO — Focus Clock</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --border: #2a2a2a;
+    --text: #f0ece4;
+    --muted: #666;
+    --accent: #e8c547;
+    --accent-dim: #c8a827;
+    --danger: #e05a4a;
+    --green: #4ae09a;
+    --radius: 2px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* Grain texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0.5;
+  }
+
+  .container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    width: 420px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 48px;
+    align-self: flex-start;
+  }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    letter-spacing: -1px;
+    color: var(--text);
+  }
+
+  .logo span {
+    color: var(--accent);
+  }
+
+  .tagline {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  /* Mode tabs */
+  .modes {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 48px;
+    width: 100%;
+  }
+
+  .mode-btn {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 10px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-right: 1px solid var(--border);
+    position: relative;
+  }
+
+  .mode-btn:last-child { border-right: none; }
+
+  .mode-btn.active {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 500;
+  }
+
+  .mode-btn:not(.active):hover {
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  /* Clock face */
+  .clock-face {
+    width: 280px;
+    height: 280px;
+    position: relative;
+    margin-bottom: 48px;
+  }
+
+  .clock-svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .clock-bg-circle {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 3;
+  }
+
+  .clock-progress {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 3;
+    stroke-linecap: butt;
+    transition: stroke-dashoffset 0.5s linear, stroke 0.3s;
+  }
+
+  .clock-inner {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .time-display {
+    font-family: 'Playfair Display', serif;
+    font-size: 72px;
+    letter-spacing: -4px;
+    line-height: 1;
+    color: var(--text);
+    transition: color 0.3s;
+  }
+
+  .time-display.urgent { color: var(--danger); }
+
+  .session-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+
+  .btn-main {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 14px 40px;
+    cursor: pointer;
+    border-radius: var(--radius);
+    transition: all 0.15s;
+  }
+
+  .btn-main:hover {
+    background: var(--text);
+    transform: translateY(-1px);
+  }
+
+  .btn-main:active { transform: translateY(0); }
+
+  .btn-main.running {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-icon {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+
+  .btn-icon:hover {
+    border-color: var(--text);
+    color: var(--text);
+  }
+
+  /* Stats row */
+  .stats {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .stat {
+    flex: 1;
+    padding: 16px;
+    text-align: center;
+    border-right: 1px solid var(--border);
+  }
+
+  .stat:last-child { border-right: none; }
+
+  .stat-value {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    color: var(--accent);
+    display: block;
+  }
+
+  .stat-label {
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    display: block;
+    margin-top: 4px;
+  }
+
+  /* Session dots */
+  .session-dots {
+    display: flex;
+    gap: 8px;
+    margin-top: 28px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: all 0.3s;
+  }
+
+  .dot.done { background: var(--accent); }
+  .dot.active { background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 1.5s ease-in-out infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Flash on complete */
+  @keyframes flash {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .flashing { animation: flash 0.4s ease 4; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="logo">PO<span>MO</span></div>
+    <div class="tagline">Focus Clock</div>
+  </div>
+
+  <div class="modes">
+    <button class="mode-btn active" onclick="setMode('focus')">Focus</button>
+    <button class="mode-btn" onclick="setMode('short')">Short Break</button>
+    <button class="mode-btn" onclick="setMode('long')">Long Break</button>
+  </div>
+
+  <div class="clock-face">
+    <svg class="clock-svg" viewBox="0 0 280 280">
+      <circle class="clock-bg-circle" cx="140" cy="140" r="130"/>
+      <circle class="clock-progress" id="progressRing" cx="140" cy="140" r="130"
+        stroke-dasharray="816.8"
+        stroke-dashoffset="0"/>
+    </svg>
+    <div class="clock-inner">
+      <div class="time-display" id="timeDisplay">25:00</div>
+      <div class="session-label" id="sessionLabel">Focus Session</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-icon" onclick="skipSession()" title="Skip">↷</button>
+    <button class="btn-main" id="mainBtn" onclick="toggleTimer()">Start</button>
+    <button class="btn-icon" onclick="resetTimer()" title="Reset">↺</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <span class="stat-value" id="statPomos">0</span>
+      <span class="stat-label">Pomodoros</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" id="statFocused">0m</span>
+      <span class="stat-label">Focused</span>
+    </div>
+    <div class="stat">
+      <span class="stat-value" id="statStreak">0</span>
+      <span class="stat-label">Streak</span>
+    </div>
+  </div>
+
+  <div class="session-dots" id="sessionDots">
+    <div class="dot active"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+  </div>
+</div>
+
+<script>
+  const MODES = {
+    focus:  { label: 'Focus Session',  duration: 25 * 60, color: '#e8c547' },
+    short:  { label: 'Short Break',    duration:  5 * 60, color: '#4ae09a' },
+    long:   { label: 'Long Break',     duration: 15 * 60, color: '#4ab8e0' },
+  };
+
+  let currentMode = 'focus';
+  let timeLeft = MODES.focus.duration;
+  let totalTime = MODES.focus.duration;
+  let running = false;
+  let interval = null;
+  let pomodorosCompleted = 0;
+  let focusedMinutes = 0;
+  let streak = 0;
+  let sessionInCycle = 0; // 0–3
+
+  const CIRCUMFERENCE = 2 * Math.PI * 130; // ~816.8
+
+  function setMode(mode) {
+    currentMode = mode;
+    clearInterval(interval);
+    running = false;
+    timeLeft = MODES[mode].duration;
+    totalTime = MODES[mode].duration;
+
+    document.querySelectorAll('.mode-btn').forEach((b, i) => {
+      b.classList.toggle('active', ['focus','short','long'][i] === mode);
+    });
+
+    document.getElementById('sessionLabel').textContent = MODES[mode].label;
+    document.getElementById('progressRing').style.stroke = MODES[mode].color;
+    document.getElementById('mainBtn').textContent = 'Start';
+    document.getElementById('mainBtn').classList.remove('running');
+    document.getElementById('timeDisplay').classList.remove('urgent');
+
+    render();
+  }
+
+  function toggleTimer() {
+    if (running) {
+      clearInterval(interval);
+      running = false;
+      document.getElementById('mainBtn').textContent = 'Resume';
+      document.getElementById('mainBtn').classList.remove('running');
+    } else {
+      running = true;
+      document.getElementById('mainBtn').textContent = 'Pause';
+      document.getElementById('mainBtn').classList.add('running');
+      interval = setInterval(tick, 1000);
+    }
+  }
+
+  function tick() {
+    if (timeLeft <= 0) {
+      onComplete();
+      return;
+    }
+    timeLeft--;
+    if (currentMode === 'focus') focusedMinutes++;
+    render();
+  }
+
+  function onComplete() {
+    clearInterval(interval);
+    running = false;
+
+    if (currentMode === 'focus') {
+      pomodorosCompleted++;
+      streak++;
+      sessionInCycle = (sessionInCycle + 1) % 4;
+      updateStats();
+    }
+
+    // Flash
+    document.getElementById('timeDisplay').classList.add('flashing');
+    setTimeout(() => document.getElementById('timeDisplay').classList.remove('flashing'), 1800);
+
+    // Sound cue (beep via AudioContext)
+    beep();
+
+    // Auto switch
+    setTimeout(() => {
+      if (currentMode === 'focus') {
+        setMode(pomodorosCompleted % 4 === 0 ? 'long' : 'short');
+      } else {
+        setMode('focus');
+      }
+    }, 1200);
+
+    document.getElementById('mainBtn').textContent = 'Start';
+    document.getElementById('mainBtn').classList.remove('running');
+    updateDots();
+  }
+
+  function resetTimer() {
+    clearInterval(interval);
+    running = false;
+    timeLeft = totalTime;
+    document.getElementById('mainBtn').textContent = 'Start';
+    document.getElementById('mainBtn').classList.remove('running');
+    document.getElementById('timeDisplay').classList.remove('urgent');
+    render();
+  }
+
+  function skipSession() {
+    clearInterval(interval);
+    running = false;
+    onComplete();
+  }
+
+  function render() {
+    const m = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+    const s = String(timeLeft % 60).padStart(2, '0');
+    document.getElementById('timeDisplay').textContent = `${m}:${s}`;
+
+    const pct = timeLeft / totalTime;
+    const offset = CIRCUMFERENCE * (1 - pct);
+    document.getElementById('progressRing').style.strokeDashoffset = offset;
+
+    // Urgent coloring when < 60s
+    document.getElementById('timeDisplay').classList.toggle('urgent', timeLeft < 60 && currentMode === 'focus');
+  }
+
+  function updateStats() {
+    document.getElementById('statPomos').textContent = pomodorosCompleted;
+    document.getElementById('statFocused').textContent = Math.floor(focusedMinutes / 60) > 0
+      ? Math.floor(focusedMinutes / 60) + 'h'
+      : Math.floor(focusedMinutes / 60 * 60) + 'm';
+    // simpler:
+    const mins = Math.round(focusedMinutes / 60);
+    document.getElementById('statFocused').textContent = mins >= 60 ? Math.floor(mins/60)+'h' : mins+'m';
+    document.getElementById('statStreak').textContent = streak;
+  }
+
+  function updateDots() {
+    const dots = document.querySelectorAll('.dot');
+    dots.forEach((d, i) => {
+      d.classList.remove('done', 'active');
+      if (i < sessionInCycle) d.classList.add('done');
+      else if (i === sessionInCycle) d.classList.add('active');
+    });
+  }
+
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.15, 0.3].forEach(t => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.15, ctx.currentTime + t);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.12);
+        osc.start(ctx.currentTime + t);
+        osc.stop(ctx.currentTime + t + 0.12);
+      });
+    } catch(e) {}
+  }
+
+  // Init
+  render();
+</script>
+</body>
+</html>
